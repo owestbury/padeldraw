@@ -1,5 +1,18 @@
-import React, { useState, useMemo } from "react";
-import { Shuffle, Copy, Check, RotateCcw, Users, Trophy } from "lucide-react";
+import React, { useState, useMemo, useEffect } from "react";
+import {
+  Shuffle,
+  Copy,
+  Check,
+  RotateCcw,
+  Users,
+  Trophy,
+  Lock,
+  ArrowLeft,
+  Trash2,
+  Printer,
+} from "lucide-react";
+
+const STORAGE_KEY = "padel_saved_draw_v1";
 
 // Replace these arrays with your real player names
 const GROUP_A1 = [
@@ -95,6 +108,29 @@ export default function App() {
   const [shuffleBoth, setShuffleBoth] = useState(true);
   const [copied, setCopied] = useState(false);
 
+  // Saved draw state (persisted in localStorage)
+  const [savedDraw, setSavedDraw] = useState(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [view, setView] = useState(() => (savedDraw ? "saved" : "draw"));
+
+  useEffect(() => {
+    try {
+      if (savedDraw) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedDraw));
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [savedDraw]);
+
   const listA1 = useMemo(() => parseList(a1Text), [a1Text]);
   const listB2 = useMemo(() => parseList(b2Text), [b2Text]);
   const listA2 = useMemo(() => parseList(a2Text), [a2Text]);
@@ -110,6 +146,24 @@ export default function App() {
     setCopied(false);
   };
 
+  const handleSaveAndOpen = () => {
+    const drawData = {
+      savedAt: new Date().toLocaleString(),
+      pairsA1B2,
+      pairsA2B1,
+    };
+    setSavedDraw(drawData);
+    setCopied(false);
+    setView("saved");
+  };
+
+  const handleDeleteSaved = () => {
+    if (window.confirm("Delete the saved pairs list? You cannot undo this.")) {
+      setSavedDraw(null);
+      setView("draw");
+    }
+  };
+
   const handleReset = () => {
     setA1Text(GROUP_A1.join("\n"));
     setB2Text(GROUP_B2.join("\n"));
@@ -120,8 +174,8 @@ export default function App() {
     setCopied(false);
   };
 
-  const handleCopy = async () => {
-    if (pairsA1B2.length === 0 && pairsA2B1.length === 0) return;
+  const handleCopy = async (draw1, draw2) => {
+    if (draw1.length === 0 && draw2.length === 0) return;
 
     const formatSection = (title, pairs) => {
       const lines = pairs.map((p) => `Pair ${p.id}. ${p.playerA} & ${p.playerB}`);
@@ -131,9 +185,9 @@ export default function App() {
     const output = [
       `🎾 *PADEL PAIR DRAW*`,
       "",
-      formatSection("Group A1 × Group B2", pairsA1B2),
+      formatSection("Group A1 × Group B2", draw1),
       "",
-      formatSection("Group A2 × Group B1", pairsA2B1),
+      formatSection("Group A2 × Group B1", draw2),
     ].join("\n");
 
     await navigator.clipboard.writeText(output);
@@ -145,8 +199,90 @@ export default function App() {
   const mismatch1 = Math.abs(listA1.length - listB2.length);
   const mismatch2 = Math.abs(listA2.length - listB1.length);
 
+  // SAVED PAIRS PAGE
+  if (view === "saved" && savedDraw) {
+    const totalSavedPairs = savedDraw.pairsA1B2.length + savedDraw.pairsA2B1.length;
+
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 p-4 md:p-8 print:bg-white print:p-0">
+        <div className="mx-auto max-w-6xl space-y-6">
+          <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-blue-800/60 pb-5 print:border-slate-300">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-lime-400 text-slate-950 shadow-lg shadow-lime-400/20">
+                <Lock className="h-5 w-5" />
+              </div>
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight text-white print:text-slate-900">
+                  Official Saved Pairs
+                </h1>
+                <p className="text-sm text-blue-200/80 print:text-slate-600">
+                  {totalSavedPairs} pairs locked • Saved {savedDraw.savedAt}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <button
+                onClick={() => setView("draw")}
+                className="inline-flex items-center gap-2 rounded-lg border border-blue-700/70 bg-blue-900/40 px-3.5 py-2 text-sm font-medium text-blue-100 transition hover:bg-blue-800/60"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back to Draw
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 rounded-lg border border-blue-700/70 bg-blue-900/40 px-3.5 py-2 text-sm font-medium text-blue-100 transition hover:bg-blue-800/60"
+              >
+                <Printer className="h-4 w-4" />
+                Print
+              </button>
+              <button
+                onClick={() => handleCopy(savedDraw.pairsA1B2, savedDraw.pairsA2B1)}
+                className="inline-flex items-center gap-2 rounded-lg bg-lime-400 px-4 py-2 text-sm font-bold text-slate-950 transition hover:bg-lime-300"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4" />
+                    Copied!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" />
+                    Copy for WhatsApp
+                  </>
+                )}
+              </button>
+              <button
+                onClick={handleDeleteSaved}
+                title="Delete saved draw"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-950/40 px-3 py-2 text-sm font-medium text-red-200 transition hover:bg-red-900/50"
+              >
+                <Trash2 className="h-4 w-4" />
+                Clear
+              </button>
+            </div>
+          </header>
+
+          <div className="space-y-8">
+            <ResultsSection
+              title="Group A1 × Group B2"
+              pairs={savedDraw.pairsA1B2}
+              badgeColor="bg-lime-200 text-slate-900"
+            />
+            <ResultsSection
+              title="Group A2 × Group B1"
+              pairs={savedDraw.pairsA2B1}
+              badgeColor="bg-sky-200 text-slate-900"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // DRAW PAGE
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-red-950 to-slate-900 p-4 md:p-8">
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 p-4 md:p-8">
       <div className="mx-auto max-w-6xl space-y-6">
         {/* Header */}
         <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-blue-800/60 pb-5">
@@ -156,7 +292,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-white">
-                Deaf XMAS Padel Pair Draw - 18th Dec 2026
+                Padel Pair Draw
               </h1>
               <p className="text-sm text-blue-200/80">
                 A1 × B2 &amp; A2 × B1 • {totalPlayers} total players
@@ -164,13 +300,24 @@ export default function App() {
             </div>
           </div>
 
-          <button
-            onClick={handleReset}
-            className="inline-flex items-center gap-2 self-start rounded-lg border border-blue-700/70 bg-blue-900/40 px-3.5 py-2 text-sm font-medium text-blue-100 transition hover:bg-blue-800/60"
-          >
-            <RotateCcw className="h-4 w-4" />
-            Reset Lists
-          </button>
+          <div className="flex items-center gap-2 self-start">
+            {savedDraw && (
+              <button
+                onClick={() => setView("saved")}
+                className="inline-flex items-center gap-2 rounded-lg border border-lime-400/50 bg-lime-400/10 px-3.5 py-2 text-sm font-semibold text-lime-300 transition hover:bg-lime-400/20"
+              >
+                <Lock className="h-4 w-4" />
+                View Saved Pairs
+              </button>
+            )}
+            <button
+              onClick={handleReset}
+              className="inline-flex items-center gap-2 rounded-lg border border-blue-700/70 bg-blue-900/40 px-3.5 py-2 text-sm font-medium text-blue-100 transition hover:bg-blue-800/60"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset Lists
+            </button>
+          </div>
         </header>
 
         {/* Bracket 1: A1 x B2 */}
@@ -243,31 +390,40 @@ export default function App() {
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {hasResults && (
-              <button
-                onClick={handleCopy}
-                className="inline-flex items-center gap-2 rounded-xl border border-blue-700 bg-blue-900/50 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800"
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-4 w-4 text-lime-400" />
-                    Copied!
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4" />
-                    Copy for WhatsApp
-                  </>
-                )}
-              </button>
+              <>
+                <button
+                  onClick={() => handleCopy(pairsA1B2, pairsA2B1)}
+                  className="inline-flex items-center gap-2 rounded-xl border border-blue-700 bg-blue-900/50 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="h-4 w-4 text-lime-400" />
+                      Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" />
+                      Copy for WhatsApp
+                    </>
+                  )}
+                </button>
+                <button
+                  onClick={handleSaveAndOpen}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-400/20 transition hover:bg-emerald-300"
+                >
+                  <Lock className="h-4 w-4" />
+                  Save &amp; Lock Pairs
+                </button>
+              </>
             )}
             <button
               onClick={handleDraw}
               className="inline-flex items-center gap-2 rounded-xl bg-lime-400 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-lime-400/20 transition hover:bg-lime-300"
             >
               <Shuffle className="h-4 w-4" />
-              Draw All Pairs
+              {hasResults ? "Redraw All Pairs" : "Draw All Pairs"}
             </button>
           </div>
         </div>
@@ -318,7 +474,7 @@ function ListBox({ label, count, value, onChange, accent }) {
 function ResultsSection({ title, pairs, badgeColor }) {
   return (
     <section className="space-y-3">
-      <h3 className="text-lg font-semibold text-white">
+      <h3 className="text-lg font-semibold text-white print:text-slate-900">
         {title} ({pairs.length} Pairs)
       </h3>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -326,7 +482,7 @@ function ResultsSection({ title, pairs, badgeColor }) {
           <div
             key={`${title}-${pair.id}-${pair.playerA}-${pair.playerB}`}
             style={{ animationDelay: `${idx * 25}ms` }}
-            className="animate-fade-in-up opacity-0 rounded-xl bg-white p-4 text-slate-900 shadow-md"
+            className="animate-fade-in-up opacity-0 rounded-xl bg-white p-4 text-slate-900 shadow-md print:opacity-100 print:border print:border-slate-300 print:shadow-none"
           >
             <div className="mb-2 flex items-center justify-between">
               <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${badgeColor}`}>
