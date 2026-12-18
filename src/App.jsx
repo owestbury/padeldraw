@@ -425,9 +425,9 @@ export default function App() {
       savedDraw.pairsA1B2.length + savedDraw.pairsA2B1.length + savedExtra.length;
 
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 p-4 md:p-8 print:bg-white print:p-0">
+      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-red-950 to-slate-900 p-4 md:p-8 print:bg-white print:p-0">
         <div className="mx-auto max-w-6xl space-y-6">
-          <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-blue-800/60 pb-5 print:border-slate-300">
+          <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-red-800/60 pb-5 print:border-slate-300">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-lime-400 text-slate-950 shadow-lg shadow-lime-400/20">
                 <Lock className="h-5 w-5" />
@@ -436,7 +436,7 @@ export default function App() {
                 <h1 className="text-2xl font-bold tracking-tight text-white print:text-slate-900">
                   Official Saved Pairs
                 </h1>
-                <p className="text-sm text-blue-200/80 print:text-slate-600">
+                <p className="text-sm text-red-200/80 print:text-slate-600">
                   {totalSavedPairs} pairs locked • Saved {savedDraw.savedAt}
                 </p>
               </div>
@@ -445,7 +445,7 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-2 print:hidden">
               <button
                 onClick={() => setView("draw")}
-                className="inline-flex items-center gap-2 rounded-lg border border-blue-700/70 bg-blue-900/40 px-3.5 py-2 text-sm font-medium text-blue-100 transition hover:bg-blue-800/60"
+                className="inline-flex items-center gap-2 rounded-lg border border-red-700/70 bg-red-900/40 px-3.5 py-2 text-sm font-medium text-red-100 transition hover:bg-red-800/60"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Back to Draw
@@ -453,7 +453,7 @@ export default function App() {
 
               <button
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-lg border border-blue-700/70 bg-blue-900/40 px-3.5 py-2 text-sm font-medium text-blue-100 transition hover:bg-blue-800/60"
+                className="inline-flex items-center gap-2 rounded-lg border border-red-700/70 bg-red-900/40 px-3.5 py-2 text-sm font-medium text-red-100 transition hover:bg-red-800/60"
               >
                 <Printer className="h-4 w-4" />
                 Print
@@ -525,10 +525,10 @@ export default function App() {
 
   // DRAW PAGE
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 p-4 md:p-8">
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-red-950 to-slate-900 p-4 md:p-8">
       <div className="mx-auto max-w-6xl space-y-6">
         {/* Header */}
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-blue-800/60 pb-5">
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-red-800/60 pb-5">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-lime-400 text-slate-950 shadow-lg shadow-lime-400/20">
               <Trophy className="h-6 w-6" />
@@ -537,7 +537,7 @@ export default function App() {
               <h1 className="text-2xl font-bold tracking-tight text-white">
                 Padel Pair Draw
               </h1>
-              <p className="text-sm text-blue-200/80">
+              <p className="text-sm text-red-200/80">
                 A1 × B2, A2 × B1 &amp; Extras • {totalPlayers} total players
               </p>
             </div>
@@ -555,7 +555,7 @@ export default function App() {
             )}
             <button
               onClick={handleReset}
-              className="inline-flex items-center gap-2 rounded-lg border border-blue-700/70 bg-blue-900/40 px-3.5 py-2 text-sm font-medium text-blue-100 transition hover:bg-blue-800/60"
+              className="inline-flex items-center gap-2 rounded-lg border border-red-700/70 bg-red-900/40 px-3.5 py-2 text-sm font-medium text-red-100 transition hover:bg-red-800/60"
             >
               <RotateCcw className="h-4 w-4" />
               Reset Lists
@@ -563,9 +563,9 @@ export default function App() {
           </div>
         </header>
 
-        <p className="text-xs text-blue-200/70">
-          Tip: Tag players with <code className="rounded bg-blue-900/60 px-1.5 py-0.5 text-lime-300">, M</code> or{" "}
-          <code className="rounded bg-blue-900/60 px-1.5 py-0.5 text-pink-300">, F</code> (e.g.{" "}
+        <p className="text-xs text-red-200/70">
+          Tip: Tag players with <code className="rounded bg-red-900/60 px-1.5 py-0.5 text-lime-300">, M</code> or{" "}
+          <code className="rounded bg-red-900/60 px-1.5 py-0.5 text-pink-300">, F</code> (e.g.{" "}
           <em>Alex, M</em> or <em>Katrina, F</em>) to enable Mixed or Same-Gender pairing.
         </p>
 
@@ -627,7 +627,7 @@ export default function App() {
               count={listExtraM.length}
               value={extraMaleText}
               onChange={setExtraMaleText}
-              accent="text-blue-300"
+              accent="text-red-300"
               rows={4}
               placeholder="One male player per line..."
             />
@@ -644,8 +644,8 @@ export default function App() {
         </div>
 
         {/* Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-800/60 bg-slate-900/50 p-4">
-          <div className="flex flex-wrap items-center gap-5 text-sm text-blue-100">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-800/60 bg-slate-900/50 p-4">
+          <div className="flex flex-wrap items-center gap-5 text-sm text-red-100">
             <label className="flex cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
@@ -657,11 +657,11 @@ export default function App() {
             </label>
 
             <label className="flex items-center gap-2">
-              <span className="text-blue-200/80">Mode:</span>
+              <span className="text-red-200/80">Mode:</span>
               <select
                 value={pairMode}
                 onChange={(e) => setPairMode(e.target.value)}
-                className="rounded-lg border border-blue-700 bg-slate-950 px-2.5 py-1.5 text-sm text-white focus:border-lime-400 focus:outline-none"
+                className="rounded-lg border border-red-700 bg-slate-950 px-2.5 py-1.5 text-sm text-white focus:border-lime-400 focus:outline-none"
               >
                 <option value="any">Any (Random)</option>
                 <option value="mixed">Mixed (M × F)</option>
@@ -683,7 +683,7 @@ export default function App() {
               <>
                 <button
                   onClick={() => handleCopy(pairsA1B2, pairsA2B1, pairsExtra)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-blue-700 bg-blue-900/50 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800"
+                  className="inline-flex items-center gap-2 rounded-xl border border-red-700 bg-red-900/50 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-800"
                 >
                   {copied ? (
                     <>
@@ -765,13 +765,13 @@ function ListBox({
   placeholder = "One player per line (optional: Name, M or Name, F)...",
 }) {
   return (
-    <div className="rounded-2xl border border-blue-800/60 bg-slate-900/60 p-4 backdrop-blur">
+    <div className="rounded-2xl border border-red-800/60 bg-slate-900/60 p-4 backdrop-blur">
       <div className="mb-2 flex items-center justify-between">
         <label className={`flex items-center gap-2 text-sm font-semibold ${accent}`}>
           <Users className="h-4 w-4" />
           {label}
         </label>
-        <span className="rounded-full bg-blue-900/80 px-2.5 py-0.5 text-xs font-medium text-blue-200">
+        <span className="rounded-full bg-red-900/80 px-2.5 py-0.5 text-xs font-medium text-red-200">
           {count} players
         </span>
       </div>
@@ -780,7 +780,7 @@ function ListBox({
         onChange={(e) => onChange(e.target.value)}
         rows={rows}
         placeholder={placeholder}
-        className="w-full rounded-xl border border-blue-800/70 bg-slate-950/70 p-3 text-sm text-slate-100 placeholder-slate-500 focus:border-lime-400 focus:outline-none focus:ring-1 focus:ring-lime-400"
+        className="w-full rounded-xl border border-red-800/70 bg-slate-950/70 p-3 text-sm text-slate-100 placeholder-slate-500 focus:border-lime-400 focus:outline-none focus:ring-1 focus:ring-lime-400"
       />
     </div>
   );
@@ -791,7 +791,7 @@ function GenderBadge({ gender }) {
   const styles =
     gender === "F"
       ? "bg-pink-100 text-pink-700 border-pink-200"
-      : "bg-blue-100 text-blue-700 border-blue-200";
+      : "bg-red-100 text-red-700 border-red-200";
   return (
     <span className={`ml-1.5 inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-bold ${styles}`}>
       {gender}
