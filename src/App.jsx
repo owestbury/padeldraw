@@ -49,7 +49,7 @@ const GROUP_A2 = [
   "Marios",
   "Kristy, F",
   "Pilar, F",
-  "Anitak",
+  "Anitak, F",
   "Hasan Er",
   "Chris D",
   "Naomi, F",
