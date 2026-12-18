@@ -10,11 +10,13 @@ import {
   ArrowLeft,
   Trash2,
   Printer,
+  Download,
+  UserPlus,
 } from "lucide-react";
 
-const STORAGE_KEY = "padel_saved_draw_v1";
+const STORAGE_KEY = "padel_saved_draw_v2";
 
-// Replace these arrays with your real player names
+// Format: "Name" or "Name, M" / "Name, F" (also accepts "(M)" / "(F)")
 const GROUP_A1 = [
   "Tois",
   "Allan",
@@ -25,7 +27,7 @@ const GROUP_A1 = [
   "Kevin",
   "Oliver",
   "Chris L",
-  "Danijela",
+  "Danijela, F",
   "Adam",
 ];
 
@@ -33,41 +35,44 @@ const GROUP_B1 = [
   "Warran",
   "Ashni",
   "Quoc",
-  "Nicola",
+  "Liam",
   "Samir",
   "Arnis",
-  "Lesley",
+  "Lesley, F",
   "Ahmed",
-  "Vaida",
-  "Elita",
+  "Vaida, F",
+  "Elita, F",
 ];
 
 const GROUP_A2 = [
   "Nicholas",
   "Marios",
-  "Kristy",
-  "Pilar",
+  "Kristy, F",
+  "Pilar, F",
   "Anitak",
   "Hasan Er",
   "Chris D",
-  "Liam",
-  "Darran",
+  "Naomi, F",
+  "Darren",
   "Neil M",
 ];
 
 const GROUP_B2 = [
   "Simon E",
-  "Katrina",
+  "Katrina, F",
   "Zaki",
   "Danny L",
   "Richard",
-  "Sandra M",
-  "Laura",
+  "Sandra M, F",
+  "Laura, F",
   "Moty",
-  "Egle",
-  "Dik",
-  "Goisa",
+  "Egle, F",
+  "Dik, F",
+  "Goisa, F",
 ];
+
+const EXTRA_MALE = [];
+const EXTRA_FEMALE = [];
 
 function shuffleArray(arr) {
   const copy = [...arr];
@@ -78,23 +83,168 @@ function shuffleArray(arr) {
   return copy;
 }
 
-function parseList(text) {
+// Parses "Name, M", "Name, F", "Name (M)", "Name (F)" -> { name, gender }
+function parseList(text, defaultGender = null) {
   return text
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((line) => {
+      const match = line.match(/^(.*?)(?:,\s*|\s*\()(m|f|male|female)\)?$/i);
+      if (match) {
+        return {
+          name: match[1].trim(),
+          gender: match[2].toLowerCase().startsWith("f") ? "F" : "M",
+        };
+      }
+      return { name: line, gender: defaultGender };
+    });
 }
 
-function pairLists(firstList, secondList, shuffleBoth, pairOffset = 0) {
-  const poolFirst = shuffleBoth ? shuffleArray(firstList) : [...firstList];
-  const poolSecond = shuffleArray(secondList);
-  const total = Math.min(poolFirst.length, poolSecond.length);
+function pairLists(firstList, secondList, shuffleBoth, pairOffset = 0, mode = "mixed") {
+  const poolA = shuffleBoth ? shuffleArray(firstList) : [...firstList];
+  const poolB = shuffleArray(secondList);
+  const usedB = new Set();
+  const pairs = [];
 
-  return Array.from({ length: total }, (_, i) => ({
-    id: i + 1 + pairOffset,
-    playerA: poolFirst[i],
-    playerB: poolSecond[i],
+  if (mode === "any") {
+    const unmatchedA = [];
+    for (const pA of poolA) {
+      const matchIdx = poolB.findIndex((pB, idx) => {
+        if (usedB.has(idx)) return false;
+        if (pA.gender === "F" && pB.gender === "F") return false;
+        return true;
+      });
+
+      if (matchIdx !== -1) {
+        usedB.add(matchIdx);
+        pairs.push({
+          id: pairs.length + 1 + pairOffset,
+          playerA: pA,
+          playerB: poolB[matchIdx],
+        });
+      } else {
+        unmatchedA.push(pA);
+      }
+    }
+    const unmatchedB = poolB.filter((_, idx) => !usedB.has(idx));
+    return resolveUnmatchedFemales(pairs, [...unmatchedA, ...unmatchedB], pairOffset);
+  }
+
+  // Pass 1: Strict gender matching ("mixed" => M x F, "same" => M x M / F x F)
+  const leftoverA = [];
+  for (const pA of poolA) {
+    const targetGender =
+      mode === "mixed"
+        ? pA.gender === "M"
+          ? "F"
+          : pA.gender === "F"
+          ? "M"
+          : null
+        : pA.gender;
+
+    const matchIdx = targetGender
+      ? poolB.findIndex((pB, idx) => !usedB.has(idx) && pB.gender === targetGender)
+      : -1;
+
+    if (matchIdx !== -1) {
+      usedB.add(matchIdx);
+      pairs.push({
+        id: pairs.length + 1 + pairOffset,
+        playerA: pA,
+        playerB: poolB[matchIdx],
+      });
+    } else {
+      leftoverA.push(pA);
+    }
+  }
+
+  // Pass 2: Pair remaining players, strictly blocking F x F in "mixed" mode
+  const leftoverB = poolB.filter((_, idx) => !usedB.has(idx));
+  const usedLeftB = new Set();
+  const unmatchedA = [];
+
+  for (const pA of leftoverA) {
+    const matchIdx = leftoverB.findIndex((pB, idx) => {
+      if (usedLeftB.has(idx)) return false;
+      if (mode === "mixed" && pA.gender === "F" && pB.gender === "F") {
+        return false;
+      }
+      return true;
+    });
+
+    if (matchIdx !== -1) {
+      usedLeftB.add(matchIdx);
+      pairs.push({
+        id: pairs.length + 1 + pairOffset,
+        playerA: pA,
+        playerB: leftoverB[matchIdx],
+      });
+    } else {
+      unmatchedA.push(pA);
+    }
+  }
+
+  const unmatchedB = leftoverB.filter((_, idx) => !usedLeftB.has(idx));
+  const allUnmatched = [...unmatchedA, ...unmatchedB];
+
+  // Pass 3: Split non-female pairs (e.g., M x M) so unmatched F players get paired
+  if (mode === "mixed") {
+    return resolveUnmatchedFemales(pairs, allUnmatched, pairOffset);
+  }
+
+  return { pairs, unmatched: allUnmatched };
+}
+
+// Helper: splits an existing non-female pair (M x M or untagged) to absorb unmatched F players
+function resolveUnmatchedFemales(pairs, unmatched, pairOffset = 0) {
+  const remainingUnmatched = [];
+  const unmatchedFemales = unmatched.filter((p) => p.gender === "F");
+  const others = unmatched.filter((p) => p.gender !== "F");
+
+  for (let i = 0; i < unmatchedFemales.length; i++) {
+    const fPlayer = unmatchedFemales[i];
+
+    // If there is another unmatched non-female player, pair them directly
+    if (others.length > 0) {
+      const partner = others.shift();
+      pairs.push({
+        id: pairs.length + 1 + pairOffset,
+        playerA: fPlayer,
+        playerB: partner,
+      });
+      continue;
+    }
+
+    // Otherwise, find a pair where NEITHER player is female (e.g. M x M) and split it
+    const splitIdx = pairs.findIndex(
+      (pair) => pair.playerA.gender !== "F" && pair.playerB.gender !== "F"
+    );
+
+    if (splitIdx !== -1) {
+      const [removedPair] = pairs.splice(splitIdx, 1);
+      // Pair the unmatched female with playerA, and free playerB for the next unmatched female
+      pairs.push({
+        id: pairs.length + 1 + pairOffset,
+        playerA: fPlayer,
+        playerB: removedPair.playerA,
+      });
+      others.push(removedPair.playerB);
+    } else {
+      remainingUnmatched.push(fPlayer);
+    }
+  }
+
+  // Re-number IDs cleanly
+  const renumbered = pairs.map((pair, idx) => ({
+    ...pair,
+    id: idx + 1 + pairOffset,
   }));
+
+  return {
+    pairs: renumbered,
+    unmatched: [...remainingUnmatched, ...others],
+  };
 }
 
 export default function App() {
@@ -102,13 +252,18 @@ export default function App() {
   const [b2Text, setB2Text] = useState(GROUP_B2.join("\n"));
   const [a2Text, setA2Text] = useState(GROUP_A2.join("\n"));
   const [b1Text, setB1Text] = useState(GROUP_B1.join("\n"));
+  const [extraMaleText, setExtraMaleText] = useState(EXTRA_MALE.join("\n"));
+  const [extraFemaleText, setExtraFemaleText] = useState(EXTRA_FEMALE.join("\n"));
 
   const [pairsA1B2, setPairsA1B2] = useState([]);
   const [pairsA2B1, setPairsA2B1] = useState([]);
+  const [pairsExtra, setPairsExtra] = useState([]);
+  const [unmatchedPlayers, setUnmatchedPlayers] = useState([]);
+
   const [shuffleBoth, setShuffleBoth] = useState(true);
+  const [pairMode, setPairMode] = useState("mixed"); // "any" | "mixed" | "same"
   const [copied, setCopied] = useState(false);
 
-  // Saved draw state (persisted in localStorage)
   const [savedDraw, setSavedDraw] = useState(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -135,14 +290,32 @@ export default function App() {
   const listB2 = useMemo(() => parseList(b2Text), [b2Text]);
   const listA2 = useMemo(() => parseList(a2Text), [a2Text]);
   const listB1 = useMemo(() => parseList(b1Text), [b1Text]);
+  const listExtraM = useMemo(() => parseList(extraMaleText, "M"), [extraMaleText]);
+  const listExtraF = useMemo(() => parseList(extraFemaleText, "F"), [extraFemaleText]);
 
-  const totalPlayers = listA1.length + listB2.length + listA2.length + listB1.length;
+  const totalPlayers =
+    listA1.length +
+    listB2.length +
+    listA2.length +
+    listB1.length +
+    listExtraM.length +
+    listExtraF.length;
 
   const handleDraw = () => {
-    const draw1 = pairLists(listA1, listB2, shuffleBoth, 0);
-    const draw2 = pairLists(listA2, listB1, shuffleBoth, draw1.length);
-    setPairsA1B2(draw1);
-    setPairsA2B1(draw2);
+    const res1 = pairLists(listA1, listB2, shuffleBoth, 0, pairMode);
+    const res2 = pairLists(listA2, listB1, shuffleBoth, res1.pairs.length, pairMode);
+    const resExtra = pairLists(
+      listExtraM,
+      listExtraF,
+      shuffleBoth,
+      res1.pairs.length + res2.pairs.length,
+      "mixed" // Keeps Extra M x F strict as well
+    );
+
+    setPairsA1B2(res1.pairs);
+    setPairsA2B1(res2.pairs);
+    setPairsExtra(resExtra.pairs);
+    setUnmatchedPlayers([...res1.unmatched, ...res2.unmatched, ...resExtra.unmatched]);
     setCopied(false);
   };
 
@@ -151,6 +324,8 @@ export default function App() {
       savedAt: new Date().toLocaleString(),
       pairsA1B2,
       pairsA2B1,
+      pairsExtra,
+      unmatchedPlayers,
     };
     setSavedDraw(drawData);
     setCopied(false);
@@ -169,39 +344,85 @@ export default function App() {
     setB2Text(GROUP_B2.join("\n"));
     setA2Text(GROUP_A2.join("\n"));
     setB1Text(GROUP_B1.join("\n"));
+    setExtraMaleText(EXTRA_MALE.join("\n"));
+    setExtraFemaleText(EXTRA_FEMALE.join("\n"));
     setPairsA1B2([]);
     setPairsA2B1([]);
+    setPairsExtra([]);
+    setUnmatchedPlayers([]);
     setCopied(false);
   };
 
-  const handleCopy = async (draw1, draw2) => {
-    if (draw1.length === 0 && draw2.length === 0) return;
+  const handleExport = () => {
+    const tournamentData = {
+      appName: "PadelMix",
+      version: "2.0",
+      exportDate: new Date().toISOString(),
+      pairMode,
+      groups: {
+        A1: listA1,
+        B2: listB2,
+        A2: listA2,
+        B1: listB1,
+        ExtraMale: listExtraM,
+        ExtraFemale: listExtraF,
+      },
+      currentPairs: {
+        pairsA1B2,
+        pairsA2B1,
+        pairsExtra,
+        unmatchedPlayers,
+      },
+      savedDraw: savedDraw || null,
+    };
+
+    const dataString = JSON.stringify(tournamentData, null, 2);
+    const blob = new Blob([dataString], { type: "application/octet-stream" });
+    const downloadLink = document.createElement("a");
+    downloadLink.href = URL.createObjectURL(blob);
+
+    const timestamp = new Date().toISOString().slice(0, 10);
+    downloadLink.download = `padelmix-tournament-${timestamp}.rsbkp`;
+
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    document.body.removeChild(downloadLink);
+    URL.revokeObjectURL(downloadLink.href);
+  };
+
+  const formatPlayerText = (p) => (p.gender ? `${p.name} (${p.gender})` : p.name);
+
+  const handleCopy = async (draw1, draw2, drawExtra = []) => {
+    if (draw1.length === 0 && draw2.length === 0 && drawExtra.length === 0) return;
 
     const formatSection = (title, pairs) => {
-      const lines = pairs.map((p) => `Pair ${p.id}. ${p.playerA} & ${p.playerB}`);
+      const lines = pairs.map(
+        (p) => `Pair ${p.id}. ${formatPlayerText(p.playerA)} & ${formatPlayerText(p.playerB)}`
+      );
       return `*${title} (${pairs.length} Pairs)*\n${lines.join("\n")}`;
     };
 
-    const output = [
-      `🎾 *PADEL PAIR DRAW*`,
-      "",
-      formatSection("Group A1 × Group B2", draw1),
-      "",
-      formatSection("Group A2 × Group B1", draw2),
-    ].join("\n");
+    const sections = [`🎾 *PADEL PAIR DRAW*`, ""];
+    if (draw1.length > 0) sections.push(formatSection("Group A1 × Group B2", draw1), "");
+    if (draw2.length > 0) sections.push(formatSection("Group A2 × Group B1", draw2), "");
+    if (drawExtra.length > 0) sections.push(formatSection("Extra Group (M × F)", drawExtra));
 
-    await navigator.clipboard.writeText(output);
+    await navigator.clipboard.writeText(sections.join("\n").trim());
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const hasResults = pairsA1B2.length > 0 || pairsA2B1.length > 0;
+  const hasResults = pairsA1B2.length > 0 || pairsA2B1.length > 0 || pairsExtra.length > 0;
   const mismatch1 = Math.abs(listA1.length - listB2.length);
   const mismatch2 = Math.abs(listA2.length - listB1.length);
+  const mismatchExtra = Math.abs(listExtraM.length - listExtraF.length);
 
   // SAVED PAIRS PAGE
   if (view === "saved" && savedDraw) {
-    const totalSavedPairs = savedDraw.pairsA1B2.length + savedDraw.pairsA2B1.length;
+    const savedExtra = savedDraw.pairsExtra || [];
+    const savedUnmatched = savedDraw.unmatchedPlayers || [];
+    const totalSavedPairs =
+      savedDraw.pairsA1B2.length + savedDraw.pairsA2B1.length + savedExtra.length;
 
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 p-4 md:p-8 print:bg-white print:p-0">
@@ -229,6 +450,7 @@ export default function App() {
                 <ArrowLeft className="h-4 w-4" />
                 Back to Draw
               </button>
+
               <button
                 onClick={() => window.print()}
                 className="inline-flex items-center gap-2 rounded-lg border border-blue-700/70 bg-blue-900/40 px-3.5 py-2 text-sm font-medium text-blue-100 transition hover:bg-blue-800/60"
@@ -237,7 +459,9 @@ export default function App() {
                 Print
               </button>
               <button
-                onClick={() => handleCopy(savedDraw.pairsA1B2, savedDraw.pairsA2B1)}
+                onClick={() =>
+                  handleCopy(savedDraw.pairsA1B2, savedDraw.pairsA2B1, savedExtra)
+                }
                 className="inline-flex items-center gap-2 rounded-lg bg-lime-400 px-4 py-2 text-sm font-bold text-slate-950 transition hover:bg-lime-300"
               >
                 {copied ? (
@@ -274,6 +498,25 @@ export default function App() {
               pairs={savedDraw.pairsA2B1}
               badgeColor="bg-sky-200 text-slate-900"
             />
+            {savedExtra.length > 0 && (
+              <ResultsSection
+                title="Extra Group (Male × Female)"
+                pairs={savedExtra}
+                badgeColor="bg-fuchsia-200 text-slate-900"
+              />
+            )}
+            {savedUnmatched.length > 0 && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-950/30 p-4 text-sm text-amber-200 print:border-amber-400 print:bg-amber-50 print:text-amber-900">
+                <p className="font-semibold mb-1">
+                  ⚠️ Unmatched Players ({savedUnmatched.length}) — avoided F × F pairing:
+                </p>
+                <p>
+                  {savedUnmatched
+                    .map((p) => (p.gender ? `${p.name} (${p.gender})` : p.name))
+                    .join(", ")}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -295,12 +538,12 @@ export default function App() {
                 Padel Pair Draw
               </h1>
               <p className="text-sm text-blue-200/80">
-                A1 × B2 &amp; A2 × B1 • {totalPlayers} total players
+                A1 × B2, A2 × B1 &amp; Extras • {totalPlayers} total players
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-start">
+          <div className="flex flex-wrap items-center gap-2 self-start">
             {savedDraw && (
               <button
                 onClick={() => setView("saved")}
@@ -319,6 +562,12 @@ export default function App() {
             </button>
           </div>
         </header>
+
+        <p className="text-xs text-blue-200/70">
+          Tip: Tag players with <code className="rounded bg-blue-900/60 px-1.5 py-0.5 text-lime-300">, M</code> or{" "}
+          <code className="rounded bg-blue-900/60 px-1.5 py-0.5 text-pink-300">, F</code> (e.g.{" "}
+          <em>Alex, M</em> or <em>Katrina, F</em>) to enable Mixed or Same-Gender pairing.
+        </p>
 
         {/* Bracket 1: A1 x B2 */}
         <div className="space-y-2">
@@ -366,6 +615,34 @@ export default function App() {
           </div>
         </div>
 
+        {/* Additional Group: Extra Male / Female */}
+        <div className="space-y-2">
+          <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-fuchsia-300">
+            <UserPlus className="h-4 w-4" />
+            Additional Group: Extra Players (Male × Female)
+          </h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            <ListBox
+              label="Extra Male Players (M)"
+              count={listExtraM.length}
+              value={extraMaleText}
+              onChange={setExtraMaleText}
+              accent="text-blue-300"
+              rows={4}
+              placeholder="One male player per line..."
+            />
+            <ListBox
+              label="Extra Female Players (F)"
+              count={listExtraF.length}
+              value={extraFemaleText}
+              onChange={setExtraFemaleText}
+              accent="text-pink-300"
+              rows={4}
+              placeholder="One female player per line..."
+            />
+          </div>
+        </div>
+
         {/* Controls */}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-800/60 bg-slate-900/50 p-4">
           <div className="flex flex-wrap items-center gap-5 text-sm text-blue-100">
@@ -378,14 +655,25 @@ export default function App() {
               />
               Shuffle both lists
             </label>
-            {(mismatch1 > 0 || mismatch2 > 0) && (
+
+            <label className="flex items-center gap-2">
+              <span className="text-blue-200/80">Mode:</span>
+              <select
+                value={pairMode}
+                onChange={(e) => setPairMode(e.target.value)}
+                className="rounded-lg border border-blue-700 bg-slate-950 px-2.5 py-1.5 text-sm text-white focus:border-lime-400 focus:outline-none"
+              >
+                <option value="any">Any (Random)</option>
+                <option value="mixed">Mixed (M × F)</option>
+                <option value="same">Same Gender (M×M / F×F)</option>
+              </select>
+            </label>
+
+            {(mismatch1 > 0 ||
+              mismatch2 > 0 ||
+              (listExtraM.length > 0 && listExtraF.length > 0 && mismatchExtra > 0)) && (
               <span className="text-xs font-medium text-amber-300">
-                ⚠️ Uneven list sizes in{" "}
-                {mismatch1 > 0 && mismatch2 > 0
-                  ? "both draws"
-                  : mismatch1 > 0
-                  ? "A1 × B2"
-                  : "A2 × B1"}
+                ⚠️ Uneven list sizes detected
               </span>
             )}
           </div>
@@ -394,7 +682,7 @@ export default function App() {
             {hasResults && (
               <>
                 <button
-                  onClick={() => handleCopy(pairsA1B2, pairsA2B1)}
+                  onClick={() => handleCopy(pairsA1B2, pairsA2B1, pairsExtra)}
                   className="inline-flex items-center gap-2 rounded-xl border border-blue-700 bg-blue-900/50 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800"
                 >
                   {copied ? (
@@ -441,6 +729,25 @@ export default function App() {
               pairs={pairsA2B1}
               badgeColor="bg-sky-200 text-slate-900"
             />
+            {pairsExtra.length > 0 && (
+              <ResultsSection
+                title="Extra Group (Male × Female)"
+                pairs={pairsExtra}
+                badgeColor="bg-fuchsia-200 text-slate-900"
+              />
+            )}
+            {unmatchedPlayers.length > 0 && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-950/30 p-4 text-sm text-amber-200">
+                <p className="font-semibold mb-1">
+                  ⚠️ Unmatched Players ({unmatchedPlayers.length}) — avoided F × F pairing:
+                </p>
+                <p>
+                  {unmatchedPlayers
+                    .map((p) => (p.gender ? `${p.name} (${p.gender})` : p.name))
+                    .join(", ")}
+                </p>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -448,7 +755,15 @@ export default function App() {
   );
 }
 
-function ListBox({ label, count, value, onChange, accent }) {
+function ListBox({
+  label,
+  count,
+  value,
+  onChange,
+  accent,
+  rows = 6,
+  placeholder = "One player per line (optional: Name, M or Name, F)...",
+}) {
   return (
     <div className="rounded-2xl border border-blue-800/60 bg-slate-900/60 p-4 backdrop-blur">
       <div className="mb-2 flex items-center justify-between">
@@ -463,11 +778,24 @@ function ListBox({ label, count, value, onChange, accent }) {
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        rows={6}
-        placeholder="One player per line..."
+        rows={rows}
+        placeholder={placeholder}
         className="w-full rounded-xl border border-blue-800/70 bg-slate-950/70 p-3 text-sm text-slate-100 placeholder-slate-500 focus:border-lime-400 focus:outline-none focus:ring-1 focus:ring-lime-400"
       />
     </div>
+  );
+}
+
+function GenderBadge({ gender }) {
+  if (!gender) return null;
+  const styles =
+    gender === "F"
+      ? "bg-pink-100 text-pink-700 border-pink-200"
+      : "bg-blue-100 text-blue-700 border-blue-200";
+  return (
+    <span className={`ml-1.5 inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-bold ${styles}`}>
+      {gender}
+    </span>
   );
 }
 
@@ -480,7 +808,7 @@ function ResultsSection({ title, pairs, badgeColor }) {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {pairs.map((pair, idx) => (
           <div
-            key={`${title}-${pair.id}-${pair.playerA}-${pair.playerB}`}
+            key={`${title}-${pair.id}-${pair.playerA.name}-${pair.playerB.name}`}
             style={{ animationDelay: `${idx * 25}ms` }}
             className="animate-fade-in-up opacity-0 rounded-xl bg-white p-4 text-slate-900 shadow-md print:opacity-100 print:border print:border-slate-300 print:shadow-none"
           >
@@ -490,9 +818,15 @@ function ResultsSection({ title, pairs, badgeColor }) {
               </span>
             </div>
             <div className="flex flex-col gap-1 text-sm font-semibold">
-              <span className="truncate">{pair.playerA}</span>
+              <div className="flex items-center truncate">
+                <span className="truncate">{pair.playerA.name}</span>
+                <GenderBadge gender={pair.playerA.gender} />
+              </div>
               <span className="text-xs font-medium text-slate-400">&amp;</span>
-              <span className="truncate">{pair.playerB}</span>
+              <div className="flex items-center truncate">
+                <span className="truncate">{pair.playerB.name}</span>
+                <GenderBadge gender={pair.playerB.gender} />
+              </div>
             </div>
           </div>
         ))}
